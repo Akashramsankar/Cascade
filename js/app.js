@@ -138,7 +138,8 @@
      Undo and reset never rewind it, so the time a solve took is the leaderboard's tiebreak. */
   let runningSince = 0;
   const elapsedNow = () => (game ? game.time || 0 : 0) + (runningSince ? Date.now() - runningSince : 0);
-  function startClock() { if (game && !tutorialMode && !game.won && !runningSince && !document.hidden) runningSince = Date.now(); }
+  const onToday = () => $('readyModal').classList.contains('show');
+  function startClock() { if (game && !tutorialMode && !game.won && !runningSince && !document.hidden && !onToday()) runningSince = Date.now(); }
   function pauseClock() { if (runningSince) { game.time = (game.time || 0) + Date.now() - runningSince; runningSince = 0; } }
   const fmtTime = (sec) => `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
   function renderClock() {
@@ -297,13 +298,12 @@
   const DIFF_LABELS = ['', 'Very Easy', 'Easy', 'Medium', 'Hard', 'Expert'];
   function renderHeader() {
     if (tutorialMode) {
-      $('dateLabel').textContent = 'Walkthrough · practice board';
+      $('dateLabel').textContent = 'Practice';
       $('difficulty').textContent = 'Practice';
       return;
     }
     const today = dayNumber();
-    const d = dateForDay(activeDay).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-    $('dateLabel').textContent = `#${activeDay + 1} · ${d}${activeDay !== today ? ' · Archive' : ''}`;
+    $('dateLabel').textContent = `#${activeDay + 1}${activeDay !== today ? ' · Archive' : ''}`;
     $('difficulty').innerHTML = `<span class="stars">${'★'.repeat(puzzle.stars)}${'☆'.repeat(5 - puzzle.stars)}</span> ${DIFF_LABELS[puzzle.stars]}`;
   }
 
@@ -708,12 +708,8 @@
 
   function showWin() {
     const diff = game.moves - puzzle.par;
-    const [g, colr] = gradeFor(diff);
-    const gr = $('grade');
-    gr.textContent = g;
-    gr.style.background = `color-mix(in srgb, ${colr} 12%, transparent)`;
-    gr.style.color = colr;
-    gr.style.border = `1px solid ${colr}`;
+    const [g] = gradeFor(diff);
+    $('grade').textContent = g;
     $('winMoves').textContent = `${game.moves} moves`;
     const cascades = game.log.reduce((n, m) => n + m.cascades.length, 0);
     const fastest = game.moves <= puzzle.best;
@@ -1378,24 +1374,89 @@
     else showReady(); // the clock starts from the ready card, not on load
   }
 
-  // Ready card (as in Typeset): the board waits, blurred, until the player says go.
-  function showReady() {
-    const isToday = activeDay === dayNumber();
-    const s = loadStats();
-    const resuming = game.time > 0 || game.moves > 0 || game.history.length > 0;
-    $('readyTitle').textContent = isToday ? 'Today\'s board' : `Puzzle #${activeDay + 1}`;
-    $('readySub').innerHTML = (isToday ? `Puzzle #${activeDay + 1} · ` : '') +
-      `<span class="stars">${'★'.repeat(puzzle.stars)}${'☆'.repeat(5 - puzzle.stars)}</span> ${DIFF_LABELS[puzzle.stars]} · Par ${puzzle.par}`;
-    $('rdPlayed').textContent = s.played;
-    $('rdStreak').textContent = s.currentStreak;
-    $('rdMax').textContent = s.maxStreak;
-    $('readyText').textContent = resuming
-      ? 'The clock is paused. It picks up where you left off.'
-      : 'The clock starts when you begin. Fewest moves wins, and time breaks ties on the leaderboard.';
-    $('readyStart').textContent = resuming ? 'Resume' : 'Start';
-    openModal($('readyModal'));
+  /* ---------------- Today page ----------------
+     The front page: today's puzzle, the streak, the last five days and the other
+     games. The board waits behind it and the clock starts from Play. */
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+  const ICON_FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5.5 1 1 1.5 2 1.5 3 1-1.5 1.5-4.5 1.5-7.5z"/></svg>';
+  function renderDays() {
+    const today = dayNumber();
+    const saves = readJSON(SAVE_KEY, {});
+    const cells = [];
+    for (let day = today; day > today - 5; day--) {
+      if (day < 0) { cells.push('<span class="day none" aria-hidden="true"></span>'); continue; }
+      const st = dayStatus(day, saves[day]);
+      const name = day === today ? 'Today' : fmtDayName(day);
+      let cls = 'day', dot = '', txt;
+      if (st.won) { dot = ICON_CHECK; txt = st.grade; if (day === today) cls += ' today won'; }
+      else if (day === today) { cls += ' today'; txt = st.started ? 'Resume' : 'Play'; }
+      else if (st.started) { cls += ' miss'; txt = 'Open'; }
+      else { cls += ' miss'; dot = ICON_X; txt = 'Miss'; }
+      cells.push(`<button class="${cls}" type="button" data-day="${day}" aria-label="${name}: ${txt}"><span class="dl">${name}</span><span class="dd">${dot}</span><span class="dt">${txt}</span></button>`);
+    }
+    $('tdDays').innerHTML = cells.join('');
   }
-  $('readyStart').addEventListener('click', () => { closeModal($('readyModal')); startClock(); });
+  $('tdDays').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day]');
+    if (!b) return;
+    const day = Number(b.dataset.day);
+    if (day === activeDay) $('readyStart').click();
+    else loadDay(day);
+  });
+  function renderStreakPill(streak) {
+    const pill = $('tdStreak');
+    pill.classList.toggle('cold', !streak);
+    pill.innerHTML = `${ICON_FLAME}${streak ? `${streak}-day streak` : 'Start a streak'}`;
+  }
+  // Today's tool buttons stand in for the board's hidden corner buttons.
+  document.querySelectorAll('[data-proxy]').forEach((b) =>
+    b.addEventListener('click', () => $(b.dataset.proxy).click()));
+  const fmtDayName = (day) => dateForDay(day).toLocaleDateString(undefined, { weekday: 'short' });
+  const GRADE_WORD = { eagle: 'Eagle', birdie: 'Birdie', par: 'Par', bogey: 'Bogey', over: 'Over' };
+  function dayStatus(day, sv) {
+    const meta = readJSON(DAILY_KEY, {})[keyForDay(day)];
+    const won = !!(sv && sv.won);
+    return {
+      won,
+      started: !!(sv && (sv.moves || (sv.history && sv.history.length))),
+      grade: won && meta ? GRADE_WORD[gradeKey(sv.moves - meta.par)] : 'Solved',
+    };
+  }
+
+  function showReady() {
+    const today = dayNumber();
+    const isToday = activeDay === today;
+    const s = loadStats();
+    const resuming = !game.won && (game.time > 0 || game.moves > 0 || game.history.length > 0);
+    $('readyChip').textContent = `#${activeDay + 1} · ${dateForDay(activeDay).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+    $('readyTitle').textContent = isToday ? 'Today\'s board' : `Board #${activeDay + 1}`;
+    $('readySub').innerHTML = `<span class="stars">${'★'.repeat(puzzle.stars)}${'☆'.repeat(5 - puzzle.stars)}</span> ${DIFF_LABELS[puzzle.stars]}`;
+    $('readyFacts').innerHTML =
+      `<span><b>Drop 3 weights</b> in ${puzzle.par} moves</span>` +
+      '<span>Vowels rise, consonants sink</span>' +
+      '<span>Weights fall when vowels win a column</span>';
+    $('readyText').textContent = game.won ? 'Solved. A new board lands at midnight.'
+      : resuming ? 'The clock is paused. It picks up where you left off.'
+        : isToday ? '' : 'Archive boards don\'t count toward your streak.';
+    $('readyStart').textContent = game.won ? 'See result' : resuming ? 'Resume' : 'Play';
+    renderStreakPill(s.lastWonDay >= today - 1 ? s.currentStreak : 0);
+    renderDays();
+    openModal($('readyModal'));
+    $('readyModal').scrollTop = 0;
+  }
+  $('readyStart').addEventListener('click', () => {
+    closeModal($('readyModal'));
+    if (game.won) showWin();
+    else startClock();
+  });
+  $('backBtn').addEventListener('click', () => {
+    if (busy) return;
+    if (tutorialMode) { endTutorial(); return; }
+    pauseClock();
+    saveState();
+    showReady();
+  });
 
   function showBoard() {
     path = [];

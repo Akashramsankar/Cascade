@@ -1,0 +1,73 @@
+/* Cascade on the workshop kit: its two colours, then the board.
+   Loaded after css/workshop.css, which carries everything shared. */
+
+:root{
+  --game:#2EC4B6; --game-tint:#CFF2EC;
+  --c-vowel-bg:#CFF2EC; --c-vowel-ink:#17140F; --c-vowel-edge:#17140F;
+  --c-stone:repeating-linear-gradient(135deg,#8C8578 0 3px,#A39C8F 3px 7px);
+  --c-weight-bg:#17140F; --c-weight-ink:#FFFDF8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --c-vowel-bg:#0F3B37; --c-vowel-ink:#8BEADF; --c-vowel-edge:#5ED6CB;
+    --c-stone:repeating-linear-gradient(135deg,#3F3B34 0 3px,#55504A 3px 7px);
+    --c-weight-bg:#EDE6D8; --c-weight-ink:#17140F;
+  }
+}
+:root[data-theme="dark"]{
+  --c-vowel-bg:#0F3B37; --c-vowel-ink:#8BEADF; --c-vowel-edge:#5ED6CB;
+  --c-stone:repeating-linear-gradient(135deg,#3F3B34 0 3px,#55504A 3px 7px);
+  --c-weight-bg:#EDE6D8; --c-weight-ink:#17140F;
+}
+
+.stats{grid-template-columns:repeat(3,1fr);}
+.word-line{font-family:var(--font-display); font-weight:800; letter-spacing:.04em;}
+.word-line .ph, .word-line .msg{font-family:var(--font-ui);}
+
+/* Today teaser: a corner of the board */
+.mini{display:grid; grid-template-columns:repeat(5,1fr); gap:4px; width:118px; flex:none;}
+.mini i{aspect-ratio:1; display:flex; align-items:center; justify-content:center; border:1.5px solid var(--rule); border-radius:5px;
+  background:var(--card); font-style:normal; font-weight:800; font-size:.72rem;}
+.mini i.v{background:var(--c-vowel-bg); color:var(--c-vowel-ink);}
+.mini i.st{background:var(--c-stone);}
+.mini i.wt{background:var(--c-weight-bg);}
+
+/* Chutes */
+.chute i{width:22px; height:22px; border:1.5px solid var(--rule); border-radius:6px; background:var(--card); color:var(--ink); font-weight:800;}
+.chute i.vw{background:var(--c-vowel-bg); color:var(--c-vowel-ink); border-color:var(--c-vowel-edge);}
+
+/* Board */
+.wells span{background:color-mix(in srgb, var(--ink) 6%, transparent); border-radius:11px;}
+.wells span.floor{background:color-mix(in srgb, var(--ink) 12%, transparent);}
+.face{font-family:var(--font-display); font-weight:800; border:2px solid var(--rule); border-radius:11px;
+  background:var(--card); color:var(--ink); box-shadow:0 2px 0 var(--shadow-c);}
+:root[data-theme="dark"] .face{border-color:#CFC7B8; box-shadow:0 2px 0 #000;}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .face{border-color:#CFC7B8; box-shadow:0 2px 0 #000;} }
+.tile[data-kind="vowel"] .face{background:var(--c-vowel-bg); border-color:var(--c-vowel-edge); color:var(--c-vowel-ink);}
+.tile[data-kind="vowel"] .face::before{opacity:1; top:8%; width:18%; height:9%;}
+.tile[data-kind="wild"] .face{border:2px dashed #C78A00; background:#FFF6DA; color:#8A5A00;}
+:root[data-theme="dark"] .tile[data-kind="wild"] .face{border-color:#FFC83D; background:#2A2414; color:#FFC83D;}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tile[data-kind="wild"] .face{border-color:#FFC83D; background:#2A2414; color:#FFC83D;} }
+.tile[data-kind="stone"] .face{background:var(--c-stone); border-color:var(--rule);}
+.tile[data-kind="weight"] .face{background:var(--c-weight-bg); border-color:var(--c-weight-bg); color:var(--c-weight-ink);}
+.tile[data-kind="weight"] svg{stroke-width:2.2;}
+.tile.in-path .face, .tile.in-path.ok .face{background:var(--game); color:var(--on-game); border-color:var(--rule);
+  box-shadow:0 4px 0 var(--shadow-c); transform:translateY(-2px);}
+.tile.in-path.ok .face{background:#3DBE74;}
+.tile.in-path[data-kind="vowel"] .face::before{opacity:.6;}
+.tile.bad .face{background:#F2603F; border-color:var(--k-ink); color:var(--k-ink);}
+.tile.hint-lane .face{border-color:var(--rule); box-shadow:0 2px 0 var(--shadow-c), 0 0 0 4px #FFC83D; animation:none;}
+.tile.won .face{background:#3DBE74; color:var(--k-ink); border-color:var(--k-ink);}
+#trace,.demo-trace polyline{stroke:var(--ink); opacity:.28;}
+#overlay.ok #trace,.demo-trace.ok polyline{stroke:#3DBE74; opacity:.6;}
+
+.meter{font-weight:800; font-size:.74rem;}
+.meter .up, .meter .dn{color:var(--ink);}
+.meter.close .up{color:#B07D12;}
+.meter.done span{color:#2F9E5E;}
+.float span{background:var(--card); border:2px solid var(--rule); color:var(--ink); box-shadow:2px 2px 0 var(--shadow-c);}
+.float.drop span{border-color:var(--k-ink); background:#3DBE74; color:var(--k-ink);}
+.stuck{border:2px dashed var(--bad); border-radius:12px; font-weight:700;}
+
+/* How-to-play pieces */
+.pt{border-width:1.5px;}
